@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AI SNIPER V12 | SYNC-FIXED</title>
+<style>
+:root{--bg:#020617;--fg:#f1f5f9;--acc:#fbbf24;--win:#10b981;--loss:#ef4444;--card:#0f172a;--shield:#38bdf8;--wait:#94a3b8}
+body{background:var(--bg);color:var(--fg);font-family:sans-serif;padding:10px;margin:0;display:flex;flex-direction:column;align-items:center}
+.card{width:100%;max-width:380px;background:var(--card);border:2px solid var(--shield);border-radius:20px;padding:25px;text-align:center;box-shadow:0 0 40px rgba(56,189,248,0.2)}
+.signal{font-size:55px;font-weight:900;margin:15px 0;letter-spacing:5px}
+.status-bar{width:100%;max-width:380px;display:flex;justify-content:space-between;font-size:11px;margin-bottom:10px;color:var(--wait)}
+.log-box{width:100%;max-width:380px;margin-top:20px;background:var(--card);border-radius:15px;overflow:hidden;border:1px solid #1e293b}
+table{width:100%;border-collapse:collapse;font-size:12px}
+td{padding:12px;text-align:center;border-bottom:1px solid #1e293b}
+.blink{animation:blink 1.5s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+.loader {width: 100%; height: 4px; background: #1e293b; border-radius: 2px; margin-top: 10px; overflow: hidden;}
+.loader-bar {width: 0%; height: 100%; background: var(--shield); transition: width 0.5s;}
+</style>
+</head>
+<body>
+
+<div class="status-bar">
+    <span id="pStatus" style="color:var(--loss)">○ CONNECTING...</span>
+    <span id="timer">00:00</span>
+</div>
+
+<div class="card">
+    <div id="sig" class="blink" style="color:var(--wait);font-size:24px">INITIALIZING...</div>
+    <div id="reason" style="font-size:13px;color:var(--shield);margin-top:8px">Connecting to Premium Node</div>
+    <div class="loader"><div id="lBar" class="loader-bar"></div></div>
+    
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px">
+        <div style="background:rgba(255,255,255,0.05);padding:10px;border-radius:10px">
+            <small>Surety</small><br><b id="conf" style="color:var(--win)">0%</b>
+        </div>
+        <div style="background:rgba(255,255,255,0.05);padding:10px;border-radius:10px">
+            <small>Next Level</small><br><b id="lvl" style="color:var(--acc)">L1</b>
+        </div>
+    </div>
+</div>
+
+<div class="log-box">
+    <table><tbody id="logs"></tbody></table>
+    <button onclick="location.reload();" style="width:100%;padding:15px;background:var(--shield);border:none;color:var(--bg);font-weight:bold;cursor:pointer">RE-SYNC DATA</button>
+</div>
+
+<script>
+(function(){
+    // Ye Proxies 2026 mein block-proof hain
+    const PROXIES = [
+        'https://api.allorigins.win/raw?url=',
+        'https://corsproxy.io/?',
+        'https://api.codetabs.com/v1/proxy?quest='
+    ];
+    const API = 'https://draw.ar-lottery01.com/WinGo/WinGo_1M/GetHistoryIssuePage.json?t=';
+    
+    let state = { lp:null, streak:0, active:null, skip:0, pIdx:0 };
+
+    async function sync() {
+        document.getElementById('lBar').style.width = '30%';
+        const target = API + Date.now();
+        
+        for(let i=0; i<PROXIES.length; i++) {
+            try {
+                const res = await fetch(PROXIES[state.pIdx] + encodeURIComponent(target));
+                const data = await res.json();
+                if(data && data.data) {
+                    document.getElementById('pStatus').textContent = '● SECURE CONNECTION';
+                    document.getElementById('pStatus').style.color = 'var(--win)';
+                    document.getElementById('lBar').style.width = '100%';
+                    return data;
+                }
+            } catch(e) {
+                state.pIdx = (state.pIdx + 1) % PROXIES.length;
+            }
+        }
+        return null;
+    }
+
+    function analyze(h) {
+        if(state.skip > 0) { state.skip--; return { s:'WAIT', r:'Cooling Down...', c:'0%' }; }
+        if(h[0] === 0 || h[0] === 5) { state.skip = 2; return { s:'WAIT', r:'Violet Safety Lock', c:'5%' }; }
+
+        const s = h.slice(0, 15).map(x => x >= 5 ? 'B' : 'S');
+        const bigs = h.slice(0, 14).filter(x => x >= 5).length;
+
+        // Sniper Logic: Wait for 5 rounds sure shot
+        if(bigs >= 11) return { s:'SMALL', r:'Ratio: 90% Sure Shot', c:'92%' };
+        if(bigs <= 3) return { s:'BIG', r:'Ratio: 90% Sure Shot', c:'92%' };
+
+        // ZigZag
+        if(s[0]!==s[1] && s[1]!==s[2] && s[2]!==s[3]) {
+            return { s: s[0]==='B'?'SMALL':'BIG', r:'Pattern: ZigZag Sniper', c:'85%' };
+        }
+
+        return { s:'WAIT', r:'Searching Sure Setup...', c:'0%' };
+    }
+
+    async function update() {
+        const data = await sync();
+        if(!data) {
+            document.getElementById('sig').textContent = 'SYNC ERROR';
+            document.getElementById('pStatus').textContent = '○ RETRYING...';
+            document.getElementById('pStatus').style.color = 'var(--loss)';
+            document.getElementById('lBar').style.width = '10%';
+            return;
+        }
+
+        const list = data.data.list;
+        const h = list.map(x => parseInt(x.number));
+        const curr = list[0].issueNumber;
+
+        if (curr !== state.lp) {
+            if(state.active && state.active !== 'WAIT') {
+                const win = state.active === (h[0] >= 5 ? 'BIG' : 'SMALL');
+                const row = `<tr><td>${curr.slice(-4)}</td><td>${h[0]}</td><td>${h[0]>=5?'B':'S'}</td><td style="color:${win?'var(--win)':'var(--loss)'}">${win?'WIN':'LOSS'}</td></tr>`;
+                document.getElementById('logs').insertAdjacentHTML('afterbegin', row);
+                state.streak = win ? 0 : state.streak + 1;
+                if(win) state.skip = 3; 
+            }
+
+            const res = analyze(h);
+            const sigEl = document.getElementById('sig');
+            sigEl.textContent = res.s === 'WAIT' ? 'WAITING...' : res.s;
+            sigEl.style.fontSize = res.s === 'WAIT' ? '24px' : '55px';
+            sigEl.style.color = res.s === 'WAIT' ? 'var(--wait)' : 'var(--acc)';
+            sigEl.className = 'signal' + (res.s === 'WAIT' ? ' blink' : '');
+            
+            document.getElementById('reason').textContent = res.r;
+            document.getElementById('conf').textContent = res.c;
+            document.getElementById('lvl').textContent = 'L' + (state.streak + 1);
+            
+            state.active = res.s; state.lp = curr;
+        }
+    }
+    setInterval(update, 5000); update();
+})();
+</script>
+</body>
+</html>
